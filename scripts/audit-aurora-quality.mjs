@@ -15,10 +15,14 @@ const result=(name,url,checks)=>({name,url,score:checks.filter(c=>c.pass).length
 function location(p){
  const h=read('public/'+p.slug+'/index.html'),canonical=state.canonical+p.slug+'/',g=graph(h);
  const app=g.find(x=>x['@type']==='WebApplication'),crumb=g.find(x=>x['@type']==='BreadcrumbList'),faq=g.find(x=>x['@type']==='FAQPage');
- const t=title(h),d=desc(h),r=state.regions.find(x=>x.id===p.region_id),n=p.field_notes||{},sources=p.sources||[],sites=p.viewing_sites||[];
+ // Measure the complete editorial copy as before, and check the published credit separately.
+ const fullTitle=title(h),fullDescription=desc(h);
+ const t=fullTitle.replace(/ \| Chris Izworski$/, '');
+ const d=fullDescription.replace(/(?: By | — )Chris Izworski\.$/, '');
+ const r=state.regions.find(x=>x.id===p.region_id),n=p.field_notes||{},sources=p.sources||[],sites=p.viewing_sites||[];
  const checks=[
- chk('Query-first distinct title',t.startsWith('Northern Lights ')&&t.includes(p.name)&&t.length>=33&&t.length<=69),
- chk('Descriptive meta',d===p.meta_description&&d.length>=90&&d.length<=165),
+ chk('Query-first distinct title',fullTitle===t+' | Chris Izworski'&&!t.includes('Chris Izworski')&&t.startsWith('Northern Lights ')&&t.includes(p.name)&&t.length>=33&&t.length<=69),
+ chk('Descriptive meta',fullDescription===d+(/[.!?]$/.test(d)?' By ':' — ')+'Chris Izworski.'&&!d.includes('Chris Izworski')&&d===p.meta_description&&d.length>=90&&d.length<=165),
  chk('Indexable self canonical',h.includes('<link rel="canonical" href="'+canonical+'">')&&h.includes('name="robots" content="index,follow')),
  chk('Structured data and author ID',app?.url===canonical&&app?.author?.['@id']==='https://chrisizworski.com/#person'&&crumb?.itemListElement?.length===5),
  chk('Social sharing metadata',h.includes('property="og:title"')&&h.includes('name="twitter:card"')),
@@ -42,10 +46,10 @@ function location(p){
 }
 function hub(){
  const h=read('public/index.html'),g=graph(h),person=g.find(x=>x['@type']==='Person'&&x['@id']==='https://chrisizworski.com/#person'),app=g.find(x=>x['@type']==='WebApplication');
- const t=title(h),d=desc(h);
+ const creditedTitle=title(h), t=creditedTitle.replace(/ \| Chris Izworski$/, ''), d=desc(h);
  const checks=[
- chk('Title',t.length>=35&&t.length<=68&&t.includes(state.name)),
- chk('Description',d.length>=105&&d.length<=160),
+ chk('Title',creditedTitle===t+' | Chris Izworski'&&!t.includes('Chris Izworski')&&t.length>=35&&t.length<=68&&t.includes(state.name)),
+ chk('Description',d.split('Chris Izworski').length===2&&d.length>=105&&d.length<=160),
  chk('Canonical',h.includes('<link rel="canonical" href="'+state.canonical+'">')),
  chk('Shared Person ID',!!person&&person.name==='Chris Izworski'&&app?.author?.['@id']==='https://chrisizworski.com/#person'),
  chk('Visible creator',h.includes('Built by Chris Izworski')&&h.includes('https://chrisizworski.com/chris-izworski/')),
